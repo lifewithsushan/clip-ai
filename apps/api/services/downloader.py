@@ -18,7 +18,7 @@ def _load_cache() -> dict:
     if CACHE_FILE.exists():
         try:
             return json.loads(CACHE_FILE.read_text())
-        except Exception:
+        except (json.JSONDecodeError, OSError):
             return {}
     return {}
 

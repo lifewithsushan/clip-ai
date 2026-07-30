@@ -9,6 +9,7 @@ pydantic
 pydantic-settings
 sqlalchemy[asyncio]
 aiosqlite
+asyncpg
 python-jose[cryptography]
 bcrypt
 google-api-python-client

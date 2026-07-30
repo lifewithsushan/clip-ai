@@ -1,7 +1,9 @@
 node_modules/
 .next/
+apps/web/out/
 __pycache__/
 *.pyc
+*.db
 .env
 output/*
 downloads/*

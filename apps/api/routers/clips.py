@@ -37,7 +37,42 @@ class TranscriptEditRequest(BaseModel):
     segments: list[dict]
 
 
-@router.post("/")
+class ClipResponse(BaseModel):
+    start: float
+    end: float
+    reason: str
+    name: str
+    landscape: str | None = None
+    vertical: str | None = None
+    square: str | None = None
+    gif: str | None = None
+    share_code: str | None = None
+
+
+class PipelineStatusResponse(BaseModel):
+    video_id: str
+    status: str
+    progress: int
+    error: str | None = None
+    title: str | None = None
+    hashtags: str | None = None
+    clips: list[ClipResponse]
+
+
+class CreateClipResponse(BaseModel):
+    video_id: str
+
+
+class BatchClipResponse(BaseModel):
+    batch_group: str
+    video_ids: list[str]
+
+
+class StatusResponse(BaseModel):
+    status: str
+
+
+@router.post("/", response_model=CreateClipResponse)
 async def create_clip(req: CreateClipRequest, user: User = Depends(require_user), db: AsyncSession = Depends(get_db)):
     today = datetime.utcnow().strftime("%Y-%m-%d")
     if user.daily_usage_date != today:
@@ -49,7 +84,7 @@ async def create_clip(req: CreateClipRequest, user: User = Depends(require_user)
     return {"video_id": video_id}
 
 
-@router.post("/batch")
+@router.post("/batch", response_model=BatchClipResponse)
 async def create_batch(req: BatchClipRequest, user: User = Depends(require_user)):
     batch_group = uuid.uuid4().hex[:8]
     ids = []
@@ -59,10 +94,10 @@ async def create_batch(req: BatchClipRequest, user: User = Depends(require_user)
     return {"batch_group": batch_group, "video_ids": ids}
 
 
-@router.post("/custom")
+@router.post("/custom", response_model=CreateClipResponse)
 async def create_custom_clip(req: CustomClipRequest, user: User = Depends(require_user)):
     video_id = await start_custom_pipeline(req.url, req.clips, user_id=user.id, language=req.language)
-    return {"video_id": video_id}
+    return CreateClipResponse(video_id=video_id)
 
 
 @router.put("/{video_id}/transcript")
@@ -73,7 +108,7 @@ async def update_transcript(video_id: str, req: TranscriptEditRequest, user: Use
         raise HTTPException(404, "Pipeline not found")
     pipe.transcript_override = req.segments
     await db.commit()
-    return {"status": "ok"}
+    return StatusResponse(status="ok")
 
 
 @router.get("/{video_id}/transcript")
@@ -86,7 +121,7 @@ async def get_transcript(video_id: str, user: User = Depends(require_user), db: 
     return {"segments": data}
 
 
-@router.get("/{video_id}")
+@router.get("/{video_id}", response_model=PipelineStatusResponse)
 async def get_status(video_id: str, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(Pipeline).where(Pipeline.video_id == video_id).options(selectinload(Pipeline.clips)))
     pipe = result.scalar_one_or_none()

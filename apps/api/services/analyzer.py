@@ -47,7 +47,7 @@ def _call_ollama(system: str, prompt: str, model: str | None = None) -> str | No
         )
         resp.raise_for_status()
         return resp.json()["response"]
-    except Exception:
+    except (httpx.TimeoutException, httpx.RequestError, KeyError, ValueError):
         return None
 
 
