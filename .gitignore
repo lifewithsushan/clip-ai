@@ -15,3 +15,5 @@ downloads/.gitkeep
 dist/
 .venv/
 venv/
+uploads/
+*.tsbuildinfo

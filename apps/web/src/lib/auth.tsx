@@ -9,6 +9,7 @@ type User = {
   email: string;
   display_name: string;
   api_key?: string;
+  is_pro?: boolean;
 };
 
 type AuthContextType = {
@@ -33,7 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setToken(t);
       fetch(`${API_BASE}/api/auth/me`, { headers: { Authorization: `Bearer ${t}` } })
         .then((r) => r.json())
-        .then((d) => { if (d.id) setUser(d); })
+        .then((d) => { if (d.id) setUser({ ...d, is_pro: d.is_pro || false }); })
         .catch(() => localStorage.removeItem("token"))
         .finally(() => setLoading(false));
     } else {

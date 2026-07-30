@@ -48,6 +48,10 @@ class User(Base):
     daily_usage = Column(Integer, default=0)
     daily_usage_date = Column(String(10), nullable=True)
     webhook_url = Column(String(512), nullable=True)
+    email_notifications = Column(Integer, default=0)
+    stripe_customer_id = Column(String(255), nullable=True)
+    stripe_subscription_id = Column(String(255), nullable=True)
+    stripe_subscription_status = Column(String(64), nullable=True)
 
     pipelines = relationship("Pipeline", back_populates="user")
 
@@ -73,6 +77,8 @@ class Pipeline(Base):
     transcript_override = Column(JSON, nullable=True)
     is_batch = Column(Integer, default=0)
     batch_group = Column(String(32), nullable=True)
+    source_type = Column(String(16), default="youtube")
+    source_filename = Column(String(255), nullable=True)
 
     user = relationship("User", back_populates="pipelines")
     clips = relationship("Clip", back_populates="pipeline", cascade="all, delete-orphan")
@@ -95,3 +101,14 @@ class Clip(Base):
     share_code = Column(String(32), unique=True, nullable=True)
 
     pipeline = relationship("Pipeline", back_populates="clips")
+
+
+class AnalyticsEvent(Base):
+    __tablename__ = "analytics_events"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    event = Column(String(64), nullable=False)
+    video_id = Column(String(32), nullable=True)
+    metadata_ = Column("metadata", JSON, nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)

@@ -1,8 +1,10 @@
 import asyncio
 import uuid
 import secrets
+import subprocess
 import logging
 import httpx
+from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
@@ -13,14 +15,22 @@ from services.downloader import download_video, download_audio_track
 from services.transcriber import transcribe
 from services.analyzer import analyze, generate_title_hashtags
 from services.clipper import cut_clip, export_gif, download_audio
+from services.email import send_email
+from services.analytics import track_event
 
 logger = logging.getLogger(__name__)
 
 
-async def start_pipeline(url: str, user_id: int | None = None, language: str | None = None, batch_group: str | None = None, clip_duration: int | None = None) -> str:
+async def start_pipeline(url: str, user_id: int | None = None, language: str | None = None, batch_group: str | None = None, clip_duration: int | None = None, source_type: str = "youtube") -> str:
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(select(PipelineModel).where(PipelineModel.url == url, PipelineModel.user_id == user_id).order_by(PipelineModel.id.desc()).limit(1))
+        pipe = result.scalar_one_or_none()
+        if pipe and pipe.status in ("done", "error", "downloading", "transcribing", "analyzing", "cutting"):
+            return pipe.video_id
+
     video_id = uuid.uuid4().hex[:12]
     async with AsyncSessionLocal() as db:
-        pipe = PipelineModel(video_id=video_id, url=url, user_id=user_id, batch_group=batch_group)
+        pipe = PipelineModel(video_id=video_id, url=url, user_id=user_id, batch_group=batch_group, source_type=source_type)
         db.add(pipe)
         await db.commit()
     asyncio.create_task(_run_pipeline(video_id, language=language, clip_duration=clip_duration))
@@ -58,21 +68,68 @@ async def _fire_webhook(pipe: PipelineModel):
         logger.warning(f"Webhook failed for {pipe.video_id}")
 
 
+async def _send_email_notification(pipe: PipelineModel):
+    if not pipe.user_id:
+        return
+    async with AsyncSessionLocal() as db:
+        user = await db.get(User, pipe.user_id)
+        if not user or not user.email_notifications:
+            return
+    text = (
+        f"Your clips are ready!\n\n"
+        f"Video: {pipe.title or pipe.video_id}\n"
+        f"Status: {pipe.status}\n"
+        f"Clips: {len(pipe.clips)}\n\n"
+        f"View them at: {settings.base_url}/clip/{pipe.video_id}/0"
+    )
+    await send_email(user.email, "Your clips are ready", text)
+
+
+async def _extract_audio_from_video(video_path: Path, video_id: str) -> Path:
+    output_path = settings.downloads_dir / video_id
+    output_path.mkdir(parents=True, exist_ok=True)
+    audio_file = output_path / "audio.mp3"
+    if audio_file.exists():
+        return audio_file
+    cmd = [
+        "ffmpeg", "-i", str(video_path),
+        "-vn", "-acodec", "libmp3lame",
+        "-y", str(audio_file),
+    ]
+    proc = await asyncio.create_subprocess_exec(
+        *cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    _, stderr = await proc.communicate()
+    if proc.returncode != 0:
+        raise RuntimeError(f"Audio extraction failed: {stderr.decode()}")
+    return audio_file
+
+
 async def _run_pipeline(video_id: str, custom_clips: list[dict] | None = None, language: str | None = None, clip_duration: int | None = None):
     try:
         async with AsyncSessionLocal() as db:
             result = await db.execute(select(PipelineModel).where(PipelineModel.video_id == video_id))
             pipe = result.scalar_one()
             url = pipe.url
+            source_type = pipe.source_type
             pipe.status = "downloading"; pipe.progress = 10
             await db.commit()
 
-        logger.info(f"[{video_id}] Downloading audio + video in parallel")
-        audio_task = asyncio.create_task(download_audio_track(url, video_id))
-        video_task = asyncio.create_task(download_video(url, video_id))
+        video_path: Path
+        audio_path: Path
 
-        audio_path = await audio_task
-        logger.info(f"[{video_id}] Audio ready, starting transcription while video downloads")
+        if source_type == "upload":
+            video_path = Path(url)
+            logger.info(f"[{video_id}] Processing uploaded file: {video_path.name}")
+            audio_path = await _extract_audio_from_video(video_path, video_id)
+        else:
+            logger.info(f"[{video_id}] Downloading audio + video in parallel")
+            audio_task = asyncio.create_task(download_audio_track(url, video_id))
+            video_task = asyncio.create_task(download_video(url, video_id))
+            audio_path = await audio_task
+            video_path = await video_task
+
+        logger.info(f"[{video_id}] Audio ready, starting transcription")
 
         async with AsyncSessionLocal() as db:
             result = await db.execute(select(PipelineModel).where(PipelineModel.video_id == video_id))
@@ -196,6 +253,8 @@ async def _run_pipeline(video_id: str, custom_clips: list[dict] | None = None, l
         logger.info(f"[{video_id}] Done")
 
         asyncio.create_task(_fire_webhook(pipe))
+        asyncio.create_task(_send_email_notification(pipe))
+        asyncio.create_task(track_event(pipe.user_id, "pipeline.completed", video_id, {"source_type": pipe.source_type, "clips": len(raw_clips)}))
 
         if gif_future:
             gif_results = await gif_future

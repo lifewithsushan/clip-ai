@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -67,3 +67,19 @@ async def delete_template(name: str, user: User = Depends(require_user), db: Asy
     user.templates = [t for t in tmpls if t.get("name") != name]
     await db.commit()
     return user.templates
+
+
+@router.post("/templates/apply")
+async def apply_template(body: dict, user: User = Depends(require_user), db: AsyncSession = Depends(get_db)):
+    name = body.get("name")
+    if not name:
+        raise HTTPException(400, "Template name required")
+    tmpls = user.templates or []
+    found = next((t for t in tmpls if t.get("name") == name), None)
+    if not found:
+        raise HTTPException(404, "Template not found")
+    current = user.get_prefs()
+    current.update(found.get("prefs", {}))
+    user.preferences = current
+    await db.commit()
+    return current

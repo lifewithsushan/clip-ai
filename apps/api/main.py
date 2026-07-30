@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from config import settings
 from database import engine
 from models import Base
-from routers import clips, auth, pipelines, settings as settings_router, publish, share, webhooks
+from routers import clips, auth, pipelines, settings as settings_router, publish, share, webhooks, upload, billing, analytics as analytics_router
 from services.cleanup import cleanup_old_pipelines
 from middleware import RateLimitMiddleware
 
@@ -60,6 +60,9 @@ app.include_router(settings_router.router, prefix="/api/settings", tags=["settin
 app.include_router(publish.router, prefix="/api/publish", tags=["publish"])
 app.include_router(share.router, prefix="/api/share", tags=["share"])
 app.include_router(webhooks.router, prefix="/api/webhooks", tags=["webhooks"])
+app.include_router(upload.router, prefix="/api/upload", tags=["upload"])
+app.include_router(billing.router, prefix="/api/billing", tags=["billing"])
+app.include_router(analytics_router.router, prefix="/api/analytics", tags=["analytics"])
 
 
 @app.get("/api/health")

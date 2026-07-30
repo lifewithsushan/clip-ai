@@ -75,6 +75,18 @@ async def rotate_api_key(user: User = Depends(require_user), db: AsyncSession = 
     return {"api_key": user.api_key}
 
 
+@router.get("/notifications")
+async def get_notifications(user: User = Depends(require_user)):
+    return {"email_notifications": bool(user.email_notifications)}
+
+
+@router.put("/notifications")
+async def update_notifications(body: dict, user: User = Depends(require_user), db: AsyncSession = Depends(get_db)):
+    user.email_notifications = 1 if body.get("email_notifications") else 0
+    await db.commit()
+    return {"email_notifications": bool(user.email_notifications)}
+
+
 @router.get("/usage")
 async def get_usage(user: User = Depends(require_user), db: AsyncSession = Depends(get_db)):
     today = datetime.utcnow().strftime("%Y-%m-%d")

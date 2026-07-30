@@ -53,5 +53,20 @@ class Settings(BaseSettings):
 
     webhook_timeout_sec: int = 10
 
+    upload_dir: Path = base_dir / "uploads"
+    max_upload_size_mb: int = 500
+
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_price_id: str = ""
+    stripe_price_pro_monthly: str = ""
+
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = "noreply@clipai.app"
+    smtp_from_name: str = "Clip AI"
+
 
 settings = Settings()

@@ -95,7 +95,7 @@ function Particles() {
   return <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none z-0" />;
 }
 
-type Mode = "single" | "batch" | "custom";
+type Mode = "single" | "batch" | "custom" | "upload";
 
 export default function Home() {
   const { user, token } = useAuth();
@@ -187,6 +187,7 @@ export default function Home() {
           {user ? (
             <>
               <Link href="/dashboard" className="text-zinc-400 hover:text-zinc-200">History</Link>
+              {user.is_pro && <Link href="/analytics" className="text-zinc-400 hover:text-zinc-200">Analytics</Link>}
               <Link href="/settings" className="text-zinc-400 hover:text-zinc-200">Settings</Link>
               <UsageBadge />
               <span className="text-zinc-700">|</span>
@@ -220,13 +221,13 @@ export default function Home() {
           </div>
 
           {/* Mode Tabs */}
-          <div className="flex gap-2 justify-center">
-            {(["single", "batch", "custom"] as Mode[]).map(m => (
+          <div className="flex gap-2 justify-center flex-wrap">
+            {(["single", "batch", "custom", "upload"] as Mode[]).map(m => (
               <button key={m} onClick={() => setMode(m)}
                 className={`px-4 py-2 rounded-lg text-sm font-medium capitalize transition-all ${
                   mode === m ? "bg-blue-600 text-white" : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
                 }`}
-              >{m} {m === "batch" ? "URLs" : "URL"}</button>
+              >{m} {m === "batch" ? "URLs" : ""} {m === "upload" ? "File" : "URL"}</button>
             ))}
           </div>
 
@@ -296,6 +297,47 @@ export default function Home() {
                   className="w-full px-8 py-4 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-500 hover:to-violet-500 disabled:from-zinc-800 disabled:to-zinc-800 disabled:text-zinc-600 font-semibold transition-all hover:scale-[1.02] active:scale-95 disabled:hover:scale-100 disabled:cursor-not-allowed shadow-lg shadow-blue-600/20">
                   {loading ? "Processing..." : "Create Custom Clips"}
                 </button>
+              </div>
+            )}
+
+            {mode === "upload" && (
+              <div className="space-y-4 p-6 rounded-xl bg-zinc-900/40 border border-zinc-800/50 border-dashed">
+                <div className="text-center space-y-2">
+                  <svg className="w-10 h-10 mx-auto text-zinc-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <p className="text-sm text-zinc-400">Drop a video file or click to browse</p>
+                  <p className="text-xs text-zinc-600">MP4, MOV, AVI, MKV, WEBM &mdash; max 500MB</p>
+                </div>
+                <input type="file" accept=".mp4,.mov,.avi,.mkv,.webm"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file || !token) return;
+                    setLoading(true);
+                    const form = new FormData();
+                    form.append("file", file);
+                    try {
+                      const res = await fetch(`${API_BASE}/api/upload/`, {
+                        method: "POST", headers: { Authorization: `Bearer ${token}` },
+                        body: form,
+                      });
+                      const data = await res.json();
+                      const videoId: string = data.video_id;
+                      const interval = setInterval(async () => {
+                        const statusRes = await fetch(`${API_BASE}/api/clips/${videoId}`, { headers: { Authorization: `Bearer ${token}` } });
+                        const statusData: PipelineStatus = await statusRes.json();
+                        setStatus(statusData);
+                        if (statusData.status === "done" || statusData.status === "error") {
+                          clearInterval(interval);
+                          setPollInterval(null);
+                          setLoading(false);
+                        }
+                      }, 1500);
+                      setPollInterval(interval);
+                    } catch (e) {
+                      setLoading(false);
+                      setStatus({ video_id: "", status: "error", progress: 0, error: String(e), clips: [] });
+                    }
+                  }}
+                  className="w-full cursor-pointer file:mr-4 file:py-3 file:px-6 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-gradient-to-r file:from-blue-600 file:to-violet-600 file:text-white hover:file:from-blue-500 hover:file:to-violet-500 text-zinc-400" />
               </div>
             )}
           </div>

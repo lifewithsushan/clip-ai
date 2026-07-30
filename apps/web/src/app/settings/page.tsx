@@ -4,6 +4,33 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuth, API_BASE } from "@/lib/auth";
 
+
+function BillingSection({ token }: { token: string | null }) {
+  const [loadingPortal, setLoadingPortal] = useState(false);
+
+  const openPortal = async () => {
+    if (!token) return;
+    setLoadingPortal(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/billing/create-portal-session`, {
+        method: "POST", headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.url) window.location.href = data.url;
+    } catch (e) {
+      alert("Failed to open billing portal.");
+    }
+    setLoadingPortal(false);
+  };
+
+  return (
+    <button onClick={openPortal} disabled={loadingPortal}
+      className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-sm transition-all disabled:opacity-50">
+      {loadingPortal ? "Loading..." : "Manage Subscription"}
+    </button>
+  );
+}
+
 const FONTS = ["Arial", "Helvetica", "Verdana", "Georgia", "Times New Roman", "Courier New", "Trebuchet MS", "Impact", "Comic Sans MS"];
 const POSITIONS = ["bottom", "middle", "top"];
 const QUALITY = ["720p", "1080p", "4K"];
@@ -250,9 +277,43 @@ export default function SettingsPage() {
       </section>
 
       <div className="border-t border-zinc-800 pt-6 space-y-4">
+        <h2 className="text-lg font-semibold text-zinc-300">Notifications</h2>
+        <div className="flex items-center gap-3">
+          <label className="flex items-center gap-3 cursor-pointer">
+            <input type="checkbox" defaultChecked={false} onChange={async (e) => {
+              if (!token) return;
+              await fetch(`${API_BASE}/api/auth/notifications`, {
+                method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ email_notifications: e.target.checked }),
+              });
+            }} className="w-4 h-4 accent-blue-500" />
+            <span className="text-sm text-zinc-300">Email me when clips are ready</span>
+          </label>
+        </div>
+      </div>
+
+      <div className="border-t border-zinc-800 pt-6 space-y-4">
         <h2 className="text-lg font-semibold text-zinc-300">Webhook</h2>
         <p className="text-xs text-zinc-500">Get notified via POST when a pipeline completes.</p>
         <WebhookSection token={token} />
+      </div>
+
+      <div className="border-t border-zinc-800 pt-6 space-y-4">
+        <h2 className="text-lg font-semibold text-zinc-300">Billing</h2>
+        {user.is_pro ? (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded bg-gradient-to-r from-yellow-500/20 to-amber-500/20 text-yellow-400 text-xs font-bold border border-yellow-500/30">PRO</span>
+              <span className="text-sm text-zinc-400">You have an active Pro subscription.</span>
+            </div>
+            <BillingSection token={token} />
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-sm text-zinc-400">Upgrade to Pro for higher quotas, local upload, analytics, and more.</p>
+            <Link href="/pricing" className="inline-block px-6 py-3 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-500 hover:to-violet-500 font-semibold transition-all hover:scale-105">Upgrade to Pro</Link>
+          </div>
+        )}
       </div>
 
       <div className="pt-6 border-t border-zinc-800 flex items-center justify-between">
