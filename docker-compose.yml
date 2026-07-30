@@ -5,6 +5,18 @@ services:
       - ollama_data:/root/.ollama
     restart: unless-stopped
 
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: clipai
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-clipai}
+      POSTGRES_DB: clipai
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+
   api:
     build:
       context: .
@@ -14,14 +26,15 @@ services:
     environment:
       - OLLAMA_BASE_URL=http://ollama:11434
       - OLLAMA_MODEL=llama3.2:latest
-      - WHISPER_MODEL=base
+      - WHISPER_MODEL=tiny
       - WHISPER_DEVICE=cpu
-      - DATABASE_URL=sqlite+aiosqlite:////data/clipai.db
+      - DATABASE_URL=${DATABASE_URL:-sqlite+aiosqlite:////data/clipai.db}
       - DOWNLOADS_DIR=/downloads
       - OUTPUT_DIR=/output
       - MODELS_DIR=/models
       - CORS_ORIGINS=http://localhost:3000
       - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
+      - COOKIES_FILE=/root/yt-cookies.txt
     volumes:
       - api_data:/data
       - ./downloads:/downloads
@@ -47,3 +60,4 @@ services:
 volumes:
   ollama_data:
   api_data:
+  pg_data:
