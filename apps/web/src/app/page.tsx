@@ -311,6 +311,10 @@ export default function Home() {
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (!file || !token) return;
+                    if (file.size > 500 * 1024 * 1024) {
+                      alert("File too large. Maximum size is 500MB.");
+                      return;
+                    }
                     setLoading(true);
                     const form = new FormData();
                     form.append("file", file);

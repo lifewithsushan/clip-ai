@@ -20,20 +20,24 @@ logger = logging.getLogger(__name__)
 
 
 async def run_migrations():
-    try:
-        alembic_ini = Path(__file__).resolve().parent / "alembic.ini"
-        if alembic_ini.exists():
-            proc = await asyncio.create_subprocess_exec(
-                "alembic", "upgrade", "head",
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            )
-            _, stderr = await proc.communicate()
-            if proc.returncode != 0:
-                logger.warning(f"Alembic migration failed (non-fatal): {stderr.decode()}")
-    except Exception as e:
-        logger.warning(f"Alembic not available, falling back to create_all: {e}")
+    is_sqlite = "sqlite" in settings.database_url
+    if is_sqlite:
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+        logger.info("Database tables created via create_all (SQLite)")
+    else:
+        try:
+            alembic_ini = Path(__file__).resolve().parent / "alembic.ini"
+            if alembic_ini.exists():
+                proc = await asyncio.create_subprocess_exec(
+                    "alembic", "upgrade", "head",
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                )
+                _, stderr = await proc.communicate()
+                if proc.returncode != 0:
+                    logger.warning(f"Alembic migration failed: {stderr.decode()}")
+        except Exception as e:
+            logger.warning(f"Alembic not available: {e}")
 
 
 @asynccontextmanager

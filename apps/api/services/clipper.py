@@ -18,15 +18,19 @@ def _detect_hw_accel() -> str | None:
         _HW_ACCEL_CHECKED = None
         return None
 
-    checks = [
-        ("h264_nvenc", ["ffmpeg", "-encoders"], "nvenc"),
-        ("h264_vaapi", ["ffmpeg", "-encoders"], "vaapi"),
-        ("h264_qsv", ["ffmpeg", "-encoders"], "qsv"),
-    ]
+    candidates = ["h264_nvenc", "h264_vaapi", "h264_qsv"]
     try:
         out = subprocess.run(["ffmpeg", "-encoders"], capture_output=True, text=True, timeout=5).stdout
-        for enc, _, name in checks:
-            if enc in out:
+        for enc in candidates:
+            if enc not in out:
+                continue
+            test = subprocess.run(
+                ["ffmpeg", "-hide_banner", "-loglevel", "error",
+                 "-f", "lavfi", "-i", "color=c=black:s=64x64:d=1",
+                 "-c:v", enc, "-f", "null", "-"],
+                capture_output=True, text=True, timeout=10,
+            )
+            if test.returncode == 0:
                 _HW_ACCEL_CHECKED = enc
                 return enc
     except Exception:

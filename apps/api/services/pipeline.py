@@ -138,7 +138,8 @@ async def _run_pipeline(video_id: str, custom_clips: list[dict] | None = None, l
             await db.commit()
 
         transcribe_task = asyncio.create_task(asyncio.to_thread(transcribe, audio_path, language))
-        video_path = await video_task
+        if source_type != "upload":
+            video_path = await video_task
         segments = await transcribe_task
         logger.info(f"[{video_id}] Got {len(segments)} segments")
 

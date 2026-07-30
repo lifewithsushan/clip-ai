@@ -35,14 +35,34 @@ services:
       - CORS_ORIGINS=http://localhost:3000
       - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
       - COOKIES_FILE=/root/yt-cookies.txt
+      - MAX_UPLOAD_SIZE_MB=${MAX_UPLOAD_SIZE_MB:-500}
+      - UPLOAD_DIR=${UPLOAD_DIR:-/uploads}
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
+      - STRIPE_PRICE_ID=${STRIPE_PRICE_ID:-}
+      - STRIPE_PRICE_PRO_MONTHLY=${STRIPE_PRICE_PRO_MONTHLY:-}
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL:-noreply@clipai.app}
+      - SMTP_FROM_NAME=${SMTP_FROM_NAME:-Clip AI}
     volumes:
       - api_data:/data
       - ./downloads:/downloads
       - ./output:/output
       - ./models:/models
-      - ~/yt-cookies.txt:/root/yt-cookies.txt
+      - ./uploads:/uploads
+      # - ~/yt-cookies.txt:/root/yt-cookies.txt  # uncomment if you have cookies
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
-      - ollama
+      ollama:
+        condition: service_started
     restart: unless-stopped
 
   web:
@@ -54,7 +74,8 @@ services:
     environment:
       - NEXT_PUBLIC_API_URL=http://localhost:8000
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

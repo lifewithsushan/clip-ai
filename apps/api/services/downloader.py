@@ -126,6 +126,7 @@ async def download_audio_track(url: str, video_id: str) -> Path:
         "--extractor-retries", "3",
         "--retries", "10",
         "--fragment-retries", "10",
+        "--remote-components", "ejs:github",
     ]
 
     if _deno_path():
