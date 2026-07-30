@@ -1,5 +1,7 @@
 import asyncio
 import logging
+import subprocess
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,11 +19,27 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logger = logging.getLogger(__name__)
 
 
+async def run_migrations():
+    try:
+        alembic_ini = Path(__file__).resolve().parent / "alembic.ini"
+        if alembic_ini.exists():
+            proc = await asyncio.create_subprocess_exec(
+                "alembic", "upgrade", "head",
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
+            _, stderr = await proc.communicate()
+            if proc.returncode != 0:
+                logger.warning(f"Alembic migration failed (non-fatal): {stderr.decode()}")
+    except Exception as e:
+        logger.warning(f"Alembic not available, falling back to create_all: {e}")
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    logger.info("Database tables created")
+    await run_migrations()
+    logger.info("Database ready")
     task = asyncio.create_task(cleanup_old_pipelines())
     yield
     task.cancel()
