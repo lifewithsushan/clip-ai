@@ -1,0 +1,15 @@
+node_modules/
+.next/
+__pycache__/
+*.pyc
+.env
+output/*
+downloads/*
+models/*
+!models/.gitkeep
+output/.gitkeep
+downloads/.gitkeep
+*.egg-info/
+dist/
+.venv/
+venv/

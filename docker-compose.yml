@@ -1,0 +1,49 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "8000:8000"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - OLLAMA_MODEL=llama3.2:latest
+      - WHISPER_MODEL=base
+      - WHISPER_DEVICE=cpu
+      - DATABASE_URL=sqlite+aiosqlite:////data/clipai.db
+      - DOWNLOADS_DIR=/downloads
+      - OUTPUT_DIR=/output
+      - MODELS_DIR=/models
+      - CORS_ORIGINS=http://localhost:3000
+      - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
+    volumes:
+      - api_data:/data
+      - ./downloads:/downloads
+      - ./output:/output
+      - ./models:/models
+      - ~/yt-cookies.txt:/root/yt-cookies.txt
+    depends_on:
+      - ollama
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  ollama_data:
+  api_data:

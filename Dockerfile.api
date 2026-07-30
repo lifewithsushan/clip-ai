@@ -1,0 +1,27 @@
+ARG WHISPER_MODEL=tiny
+
+FROM python:3.12-slim
+
+ARG WHISPER_MODEL
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    curl \
+    unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh
+
+ENV PATH="/usr/local/bin:${PATH}"
+
+COPY apps/api/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Pre-download Whisper model (tiny) so it's ready at runtime
+RUN python -c "from faster_whisper import WhisperModel; WhisperModel('$WHISPER_MODEL', download_root='/app/models')"
+
+COPY apps/api .
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

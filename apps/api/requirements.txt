@@ -1,0 +1,16 @@
+fastapi
+uvicorn[standard]
+yt-dlp
+faster-whisper
+httpx
+python-multipart
+aiofiles
+pydantic
+pydantic-settings
+sqlalchemy[asyncio]
+aiosqlite
+python-jose[cryptography]
+bcrypt
+google-api-python-client
+google-auth-oauthlib
+alembic
