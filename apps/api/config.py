@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     tiktok_client_key: str = ""
     tiktok_client_secret: str = ""
 
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
+    google_oauth_redirect_uri: str = ""
+
     webhook_timeout_sec: int = 10
 
     upload_dir: Path = base_dir / "uploads"
